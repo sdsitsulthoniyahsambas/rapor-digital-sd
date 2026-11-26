@@ -1,0 +1,42 @@
+appId: id.asyari.rapordigitalsd
+productName: Rapor Digital SD
+executableName: Rapor Digital SD
+
+directories:
+  buildResources: build
+  output: release-production
+
+files:
+  - dist/**/*
+  - src/main/**/*
+  - package.json
+  - '!node_modules/.cache/**'
+
+extraMetadata:
+  main: src/main/main.js
+
+asar: true
+compression: normal
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+  artifactName: Rapor_Digital_SD_v${version}_setup.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+
+publish:
+  provider: github
+  owner: sdsitsulthoniyahsambas
+  repo: rapor-digital-sd
+  releaseType: release
