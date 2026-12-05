@@ -16,3 +16,13 @@ cadangan-manual/
 cadangan-otomatis/
 cadangan-pembaruan/
 release-production/
+
+# Kunci privat backup GitHub (jangan pernah dimasukkan ke repository)
+backup-private-key.pem
+*backup-private-key*.pem
+
+# Data pengujian lokal
+dev-data-clean/
+RAPOR-DIGITAL-SD-BACKUP-PRIVATE-KEY.pem
+*PRIVATE-KEY*.pem
+*private-key*.pem

@@ -452,7 +452,7 @@ var NAV = [
   { g: 'Utama', it: [['beranda', 'Beranda', 'home']] },
   { g: 'Data', it: [['sekolah', 'Profil & Pengaturan', 'school'], ['murid', 'Data Murid', 'users'], ['mapel', 'Mapel & TP', 'book'], ['cadangan', 'Cadangan & Pulihkan', 'download']] },
   { g: 'Penilaian', it: [['nilai', 'Input Nilai', 'edit'], ['koko', 'Kokurikuler', 'sparkle'], ['ekskul', 'Ekstrakurikuler', 'medal'], ['hadir', 'Kehadiran & Catatan', 'calendar']] },
-  { g: 'Laporan', it: [['analisis', 'Analisis Murid', 'chart'], ['leger', 'Leger Nilai', 'table'], ['cetak', 'Cetak Rapor', 'printer'], ['editorDokumen', 'Editor Dokumen', 'edit']] },
+  { g: 'Laporan', it: [['analisis', 'Analisis Murid', 'chart'], ['leger', 'Leger Nilai', 'table'], ['cetak', 'Cetak Rapor', 'printer']] },
   { g: 'Bantuan', it: [['panduan', 'Panduan', 'help']] }
 ];
 function labelNav(id) {
@@ -501,7 +501,7 @@ function renderChrome() {
   $('#sbLogo').innerHTML = logo ? '<img src="' + esc(logo) + '" alt="">' : esc(inisial(P('nama_sekolah') || 'Rapor'));
   $('#sbName').textContent = judulApp();
   $('#sbSub').textContent = (P('nama_sekolah') || 'Nama sekolah') + ' · Kurikulum Merdeka';
-  $('#sbFoot').textContent = 'Rapor Digital · v' + (S.d.versi || '1.0');
+  $('#sbFoot').textContent = 'SDSIT Sulthoniyah Sambas · v' + (S.d.versi || '1.3.7');
   $('#tbMeta').innerHTML = '<span class="pill brand">Kelas ' + esc(namaKelas()) + '</span><span class="pill">Semester ' + esc(teksSemester()) + '</span><span class="pill">TP ' + esc(P('tahun_pelajaran')) + '</span>';
   document.title = judulApp();
   terapkanWarna(P('warna_tema'));

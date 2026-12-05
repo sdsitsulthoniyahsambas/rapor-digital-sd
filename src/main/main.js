@@ -15,7 +15,12 @@ const logika = require('./api');
 const { tulisRekapExcel } = require('./excel');
 const { templateMurid, templateTP, templateSemester, templateGuruMapel, bacaExcel } = require('./template');
 const { createGemini } = require('./gemini');
+const { createGitHubBackup } = require('./github-backup');
 const gemini = createGemini({ app, safeStorage });
+function kirimStatusBackupGithub(status) {
+  if (win && !win.isDestroyed()) win.webContents.send('github-backup-status-changed', status);
+}
+const githubBackup = createGitHubBackup({ app, safeStorage, getStore: () => store, onStatusChange: kirimStatusBackupGithub });
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 const ROOT = path.join(__dirname, '..', '..');
@@ -254,6 +259,19 @@ function daftarIPC() {
     catch (e) { return { ok: false, error: 'File tidak bisa dibaca: ' + e.message + ' (pastikan format .xlsx)' }; }
   });
 
+  // Backup GitHub memakai token Fine-grained yang disimpan terenkripsi oleh safeStorage.
+  // Renderer hanya menerima status dan hasil operasi, tidak pernah membaca token tersimpan.
+  ipcMain.handle('github-backup-status', () => githubBackup.status());
+  ipcMain.handle('github-backup-set-token', (_e, token) => {
+    try {
+      const result = githubBackup.setToken(token);
+      if (result.ok) githubBackup.onTokenConfigured();
+      return result;
+    } catch (e) { return { ok: false, error: e.message }; }
+  });
+  ipcMain.handle('github-backup-test', () => githubBackup.testConnection());
+  ipcMain.handle('github-backup-upload', () => githubBackup.uploadCurrentDatabase());
+
   ipcMain.handle('cadangan-info', () => {
     let ukuranData = 0; try { ukuranData = fs.statSync(store.file).size; } catch (e) { /* abaikan */ }
     const dir = folderCadangan();
@@ -360,6 +378,11 @@ function daftarIPC() {
 app.whenReady().then(() => {
   try {
     store = new Store(folderData());
+    // Setiap penyimpanan database yang berhasil akan membuat snapshot terenkripsi
+    // ke antrean lokal bila token GitHub sudah dikonfigurasi. Upload dilakukan
+    // setelah jeda singkat agar beberapa perubahan berdekatan digabung menjadi satu.
+    store.onSaved = () => githubBackup.onDatabaseSaved();
+    githubBackup.startBackground();
     logika.init(store, { folderData: folderData(), desktop: true });
     daftarIPC();
     pasangMenu();
@@ -372,6 +395,7 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+  githubBackup.dispose();
   if (splashTimer) { clearTimeout(splashTimer); splashTimer = null; }
   if (splash && !splash.isDestroyed()) splash.close();
 });

@@ -24,6 +24,16 @@ contextBridge.exposeInMainWorld('desktop', {
   pulihkan: () => ipcRenderer.invoke('pulihkan'),                 // restore dari file .json
   cadanganInfo: () => ipcRenderer.invoke('cadangan-info'),
   cadanganPulihkanOtomatis: (nama) => ipcRenderer.invoke('cadangan-pulihkan-otomatis', nama),
+  githubBackupStatus: () => ipcRenderer.invoke('github-backup-status'),
+  githubBackupSetToken: (token) => ipcRenderer.invoke('github-backup-set-token', token),
+  githubBackupTest: () => ipcRenderer.invoke('github-backup-test'),
+  githubBackupUpload: () => ipcRenderer.invoke('github-backup-upload'),
+  onGitHubBackupStatus: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const listener = (_event, status) => callback(status);
+    ipcRenderer.on('github-backup-status-changed', listener);
+    return () => ipcRenderer.removeListener('github-backup-status-changed', listener);
+  },
   bukaFolderCadangan: () => ipcRenderer.invoke('buka-folder-cadangan'),
 
   bukaFolderData: () => ipcRenderer.invoke('folder-data'),

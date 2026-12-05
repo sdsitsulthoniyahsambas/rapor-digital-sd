@@ -67,3 +67,21 @@ test('database rusak dipulihkan dari cadangan otomatis yang valid', (t) => {
   assert.deepEqual(store.baca('MURID'), []);
   assert.equal(store.data.aplikasi, 'rapor-digital-sd');
 });
+
+
+test('pemulihan mempertahankan metadata ekskulDiatur', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rapor-restore-metadata-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const store = new Store(dir);
+  const backup = {
+    aplikasi: 'rapor-digital-sd',
+    versi: 1,
+    ekskulDiatur: true,
+    tabel: { MURID: [], PENGATURAN: [], EKSKUL: [] }
+  };
+
+  store.ganti(backup);
+  const restored = JSON.parse(fs.readFileSync(store.file, 'utf8'));
+  assert.equal(restored.ekskulDiatur, true);
+  assert.deepEqual(restored.tabel.EKSKUL, []);
+});

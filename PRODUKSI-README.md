@@ -1,33 +1,27 @@
-# Rapor Digital SD — Paket Uji Produksi
+# Rapor Digital SD v1.3.7 — Release Candidate
 
-Paket ini dibuat dari source ZIP yang diberikan pengguna, dengan penyesuaian identitas Produksi.
-
-## Identitas
+## Identitas dan kompatibilitas
 - Nama produk: Rapor Digital SD
-- Author: Asyari
-- App ID: `id.asyari.rapordigitalsd`
-- Folder data Windows: `%APPDATA%\Rapor Digital SD`
-- Folder output build: `release-production`
-- Versi source dipertahankan sesuai ZIP sumber (tidak dinaikkan otomatis).
+- Versi: 1.3.7
+- App ID: `id.asyari.rapordigitalsd` (dipertahankan agar instalasi dan folder data pengguna tetap sama)
+- Folder data Windows: `%APPDATA%\Rapor Digital SD` (dipertahankan)
+- Target installer: Windows NSIS x64
+- Repository rilis updater: `sdsitsulthoniyahsambas/rapor-digital-sd`
 
-## Pemisahan Testing
-Aplikasi Produksi menggunakan folder `userData` sendiri, terpisah dari `Rapor Digital Testing`. Database, konfigurasi, kunci Gemini, backup manual, backup otomatis, dan backup sebelum pembaruan akan berada di lingkungan Produksi.
+## Perubahan v1.3.7
+- Identitas sekolah ditampilkan di splash screen.
+- Footer sidebar menampilkan identitas SDSIT dan versi aplikasi.
+- Baris identitas kedua sidebar disembunyikan.
+- Kotak sampul hanya membingkai nilai nama murid dan NISN/NIS, sedangkan label tetap di luar kotak.
+- Default font lembar Identitas Sekolah menjadi 13 pt dan Identitas Murid menjadi 12 pt.
+- Seluruh perbaikan Excel, cetak, backup GitHub terenkripsi, antrean offline, dan pemulihan yang sudah diuji tetap dipertahankan.
 
-## Database awal
-Database baru tetap memuat profil sekolah bawaan dari `src/main/defaults/school-defaults.json`, termasuk nama sekolah, kepala sekolah, kop leger dan logo kop. Data murid, mata pelajaran, ekstrakurikuler, TP, lingkup materi, nilai, dan data operasional lain tidak diisi dari data Testing. Mata pelajaran dan ekstrakurikuler tidak lagi dibuat otomatis.
+## Mekanisme update
+Updater yang sudah ada (`electron-updater`) tetap digunakan. Workflow `.github/workflows/release-production.yml` membuat rilis Windows saat tag `v*` didorong ke GitHub. Untuk v1.3.7, GitHub Release harus berisi `latest.yml`, installer `Rapor_Digital_SD_v1.3.7_setup.exe`, dan file `.blockmap`.
 
-## Logo
-- `dist/assets/app-logo.png`: logo aplikasi dan splash screen.
-- `build/icon.png` dan `build/icon.ico`: ikon jendela, installer, shortcut, dan Windows.
-- `dist/assets/school-logo.png` sengaja dipertahankan agar aset logo dokumen/cetak versi sumber tidak ikut berubah.
-- Logo kop leger di `school-defaults.json` tidak diubah.
+Aplikasi v1.3.6 yang terpasang akan memeriksa rilis tersebut melalui **Profil & Pengaturan → Pembaruan aplikasi**. Sebelum pemasangan, aplikasi membuat dan memverifikasi cadangan database lokal.
 
-## Pembaruan aplikasi
-Konfigurasi publish GitHub sengaja belum ditetapkan. Jangan mengaktifkan rilis/update Produksi sampai nama repositori GitHub Produksi disepakati. Dengan demikian, Produksi tidak akan memeriksa atau mengunduh pembaruan dari repositori Testing.
-
-## Uji lokal
-1. Jalankan `npm install`.
-2. Jalankan `npm test`.
-3. Jalankan `npm run preflight`.
-4. Jalankan `npm run start:dev` untuk pengujian antarmuka.
-5. Jangan membuat installer Windows sebelum pengujian ZIP ini disetujui.
+## Pemeriksaan source
+- `npm test`: 64/64 lulus pada lingkungan build saat paket ini disiapkan.
+- `npm run preflight`: berhasil.
+- Build installer Windows dan uji update dari instalasi v1.3.6 tetap harus dijalankan pada Windows/GitHub Actions sebelum rilis dinyatakan final.

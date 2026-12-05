@@ -14,7 +14,7 @@ function nipBaris(nip, key) {
 /* Pengaturan khusus tiga lembar identitas — tersimpan lokal dan terpisah dari layout tabel rapor */
 var KUNCI_IDENTITAS_CETAK = 'raporDigital.identitasCetak.v1';
 function identitasCetakDefault() {
-  return {sampul:{font:'Arial',size:11,line:1.35,logo:120},sekolah:{font:'Arial',size:12,line:1.8,logo:48},identitas:{font:'Arial',size:11,line:1.55,logo:42},tanggal:P('tanggal_rapor')||new Date().toISOString().slice(0,10)};
+  return {sampul:{font:'Arial',size:11,line:1.35,logo:120},sekolah:{font:'Arial',size:13,line:1.8,logo:48},identitas:{font:'Arial',size:12,line:1.55,logo:42},tanggal:P('tanggal_rapor')||new Date().toISOString().slice(0,10)};
 }
 function identitasCetakBaca() {
   var d=identitasCetakDefault();
@@ -40,9 +40,9 @@ function halamanSampul(m) {
     <img class="cover-logo" src="${esc(logo)}" alt="Logo SDS Islam Terpadu Sulthoniyah">
     <div class="cover-student">
       <div class="cover-label">NAMA MURID</div>
-      <div class="cover-student-name">${esc(nama)}</div>
+      <div class="cover-student-box"><div class="cover-student-name">${esc(nama)}</div></div>
       <div class="cover-label cover-id-label">NISN / NIS</div>
-      <div class="cover-student-id">${esc(nisn)} / ${esc(nis)}</div>
+      <div class="cover-student-box"><div class="cover-student-id">${esc(nisn)} / ${esc(nis)}</div></div>
     </div>
     <div class="cover-foundation">YAYASAN RUMAH BINA DA'I INDONESIA</div>
   </div></div>`;
@@ -102,7 +102,7 @@ function barisIntra(m) {
 }
 function barisMapel(m, x, no, sub) {
   var h = hitung(m, x);
-  return `<tr><td class="c">${no}</td><td style="width:30%">${sub ? '<span style="padding-left:8pt">' + sub + '</span>' : ''}${esc(namaMapelUntuk(x, m))}</td><td class="na" style="width:11%">${h.na == null ? '-' : h.na}</td><td class="desc">${esc(deskripsi(m, x, h) || '-')}</td></tr>`;
+  return `<tr><td class="c" style="vertical-align:middle">${no}</td><td style="width:30%; text-align:left; vertical-align:middle;">${sub ? '<span style="padding-left:8pt">' + sub + '</span>' : ''}${esc(namaMapelUntuk(x, m))}</td><td class="na" style="width:11%">${h.na == null ? '-' : h.na}</td><td class="desc">${esc(deskripsi(m, x, h) || '-')}</td></tr>`;
 }
 function halamanRapor(m) {
   var h = S.hadir[m.id] || {}, eks = ekskulMurid(m), smt2 = P('semester') === '2';

@@ -115,35 +115,77 @@ async function templateTP(file, o) {
  */
 async function templateSemester(file, o) {
   const wb = new ExcelJS.Workbook();
+  wb.calcProperties = { fullCalcOnLoad: true, forceFullCalc: true, calcMode: 'auto' };
   const dipakai = new Set();
 
   // 1. satu lembar per mapel (PABP dipisah per agama)
   o.mapel.forEach((mp) => {
     const ws = wb.addWorksheet(namaLembar(mp.singkatan, dipakai), { views: [{ state: 'frozen', xSplit: 3, ySplit: 4 }] });
-    const nT = mp.tps.length, lebar = 3 + nT + 2;
-    kunci(ws, ['map:' + mp.key, 'no', 'nama'].concat(mp.tps.map((t) => 'tp:' + t.id), ['sts', 'sas']));
-    catatan(ws, 2, `${mp.judul} · KKTP ${mp.kktp}. Isi nilai tiap TP (sumatif lingkup materi), STS, dan SAS (0–100). Nilai akhir & deskripsi dihitung otomatis di aplikasi. Kolom ID jangan diubah; sel kosong tidak menimpa nilai lama.`, lebar);
-    judulKolom(ws, 3, ['ID', 'No', 'Nama ' + o.sebutan].concat(mp.tps.map((t) => t.kode), ['STS', 'SAS']));
+    const tps = mp.tps || [], lms = mp.lms || [];
+    const nT = tps.length, nLM = lms.length;
+    const cLmAwal = 4 + nT, cSts = cLmAwal + nLM, cSas = cSts + 1, cNa = cSas + 1, lebar = cNa;
+    const bobotLm = Number(mp.bobotLm) || 0, bobotSas = Number(mp.bobotSas) || 0;
+    const kolomTP = tps.map((t) => 'tp:' + t.id), kolomLM = lms.map((g) => 'lm:' + g.id);
+    kunci(ws, ['map:' + mp.key, 'no', 'nama'].concat(kolomTP, kolomLM, ['sts', 'sas', 'na']));
+    catatan(ws, 2, `${mp.judul} · KKTP ${mp.kktp}. Isi nilai tiap TP, nilai Lingkup Materi (LM), STS, dan SAS (0–100). Nilai akhir dihitung otomatis sesuai bobot LM ${bobotLm}% + SAS ${bobotSas}%. Kolom ID jangan diubah; sel kosong tidak menimpa nilai lama.`, lebar);
+    judulKolom(ws, 3, ['ID', 'No', 'Nama ' + o.sebutan].concat(
+      tps.map((t) => t.kode),
+      lms.map((g, j) => 'LM ' + (j + 1) + ' — ' + g.nama),
+      ['STS', 'SAS', 'Nilai Akhir']
+    ));
     const r4 = ws.getRow(4);
     r4.getCell(3).value = 'Lingkup materi →';
-    mp.tps.forEach((t, j) => { const c = r4.getCell(4 + j); c.value = t.lingkup || null; });
-    r4.getCell(4 + nT).value = 'Tengah semester';
-    r4.getCell(5 + nT).value = 'Akhir semester';
-    for (let c = 3; c <= lebar; c++) { const x = r4.getCell(c); x.font = { italic: true, size: 9, color: { argb: 'FF4A556E' } }; x.alignment = { wrapText: true, vertical: 'top', horizontal: c === 3 ? 'right' : 'center' }; x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F5FA' } }; x.border = kotak; }
+    tps.forEach((t, j) => { r4.getCell(4 + j).value = t.lingkup || null; });
+    lms.forEach((g, j) => { r4.getCell(cLmAwal + j).value = 'Input nilai LM langsung'; });
+    r4.getCell(cSts).value = 'Tengah semester';
+    r4.getCell(cSas).value = 'Akhir semester';
+    r4.getCell(cNa).value = 'Otomatis · ' + bobotLm + '% + ' + bobotSas + '%';
+    for (let c = 3; c <= lebar; c++) {
+      const x = r4.getCell(c);
+      x.font = { italic: true, size: 9, color: { argb: 'FF4A556E' } };
+      x.alignment = { wrapText: true, vertical: 'top', horizontal: c === 3 ? 'right' : 'center' };
+      x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F5FA' } };
+      x.border = kotak;
+    }
     r4.height = 42;
-    isiMurid(ws, mp.murid, 5);
-    mp.murid.forEach((m, i) => {
-      const nv = (mp.nilai || {})[m.id] || {};
-      mp.tps.forEach((t, j) => { const v = (nv.tp || {})[t.id]; const c = ws.getCell(5 + i, 4 + j); c.value = v === undefined || v === '' || v === null ? null : Number(v); c.alignment = { horizontal: 'center' }; c.border = kotak; });
-      [['sts', 4 + nT], ['sas', 5 + nT]].forEach(([k, col]) => {
-        const c = ws.getCell(5 + i, col); c.value = nv[k] === undefined || nv[k] === '' || nv[k] === null ? null : Number(nv[k]); c.alignment = { horizontal: 'center' }; c.border = kotak;
+    isiMurid(ws, mp.murid || [], 5);
+    (mp.murid || []).forEach((m, i) => {
+      const rowNo = 5 + i, nv = (mp.nilai || {})[m.id] || {};
+      tps.forEach((t, j) => {
+        const v = (nv.tp || {})[t.id], c = ws.getCell(rowNo, 4 + j);
+        c.value = v === undefined || v === '' || v === null ? null : Number(v);
+        c.alignment = { horizontal: 'center' }; c.border = kotak;
+      });
+      const nilaiLM = nv.lm || {};
+      lms.forEach((g, j) => {
+        const v = nilaiLM[g.id], c = ws.getCell(rowNo, cLmAwal + j);
+        c.value = v === undefined || v === '' || v === null ? null : Number(v);
+        c.alignment = { horizontal: 'center' }; c.border = kotak;
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEAF7F3' } };
+      });
+      [['sts', cSts], ['sas', cSas]].forEach(([k, col]) => {
+        const c = ws.getCell(rowNo, col);
+        c.value = nv[k] === undefined || nv[k] === '' || nv[k] === null ? null : Number(nv[k]);
+        c.alignment = { horizontal: 'center' }; c.border = kotak;
         c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEF3FF' } };
       });
+      const lmCols = lms.map((_, j) => hurufKolom(cLmAwal + j));
+      const sas = nv.sas === undefined || nv.sas === '' || nv.sas === null ? null : Number(nv.sas);
+      const hasilNA = rumusNilaiAkhir(lmCols, hurufKolom(cSas), rowNo, bobotLm, bobotSas);
+      const cacheNA = nilaiAkhirTersimpan(lms.map((g) => nilaiLM[g.id]), sas, bobotLm, bobotSas);
+      const cNA = ws.getCell(rowNo, cNa);
+      cNA.value = { formula: hasilNA, result: cacheNA };
+      cNA.alignment = { horizontal: 'center' }; cNA.border = kotak; cNA.font = { bold: true };
+      cNA.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F5FA' } };
     });
-    if (mp.murid.length) ws.dataValidations.add(`D5:${ws.getColumn(lebar).letter}${4 + mp.murid.length}`, { type: 'decimal', operator: 'between', allowBlank: true, formulae: [0, 100], showErrorMessage: true, error: 'Nilai harus 0–100.' });
+    if ((mp.murid || []).length) {
+      ws.dataValidations.add(`D5:${ws.getColumn(cSas).letter}${4 + mp.murid.length}`, { type: 'decimal', operator: 'between', allowBlank: true, formulae: [0, 100], showErrorMessage: true, error: 'Nilai harus 0–100.' });
+    }
     lebarDasar(ws);
-    for (let j = 0; j <= nT + 1; j++) ws.getColumn(4 + j).width = 12;
-    ws.getRow(3).height = 30;
+    for (let j = 0; j < nT; j++) ws.getColumn(4 + j).width = 12;
+    lms.forEach((g, j) => { ws.getColumn(cLmAwal + j).width = 22; });
+    ws.getColumn(cSts).width = 11; ws.getColumn(cSas).width = 11; ws.getColumn(cNa).width = 13;
+    ws.getRow(3).height = 34;
   });
 
   // 2. kokurikuler
@@ -234,10 +276,36 @@ const BARIS_MURID = 8;   // murid pertama di lembar Isi Nilai
 function hurufKolom(n) { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
 function bulat(n) { return Math.round(n); }
 
+/**
+ * Formula Excel nilai akhir yang mengikuti hitung() aplikasi:
+ * rata-rata nilai LM × bobot LM + SAS × bobot SAS, dinormalisasi
+ * hanya pada komponen yang terisi. STS dan nilai TP tidak ikut NA.
+ */
+function rumusNilaiAkhir(kolomLM, kolomSas, baris, bobotLm, bobotSas) {
+  const lmCells = (kolomLM || []).map((kol) => `${kol}${baris}`);
+  const adaLM = lmCells.length ? `COUNT(${lmCells.join(',')})>0` : 'FALSE';
+  const rataLM = lmCells.length ? `AVERAGE(${lmCells.join(',')})` : '0';
+  const sasCell = `${kolomSas}${baris}`;
+  const adaSas = `ISNUMBER(${sasCell})`;
+  const pembilang = `(IF(${adaLM},${rataLM}*${Number(bobotLm) || 0},0)+IF(${adaSas},${sasCell}*${Number(bobotSas) || 0},0))`;
+  const penyebut = `(IF(${adaLM},${Number(bobotLm) || 0},0)+IF(${adaSas},${Number(bobotSas) || 0},0))`;
+  return `IF(AND(NOT(${adaLM}),NOT(${adaSas})),"",IF(${penyebut}=0,"",ROUND(${pembilang}/${penyebut},0)))`;
+}
+
+function nilaiAkhirTersimpan(nilaiLM, sas, bobotLm, bobotSas) {
+  const vals = (nilaiLM || []).map((v) => v === '' || v === null || v === undefined ? null : Number(v)).filter((v) => Number.isFinite(v));
+  const lm = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+  const s = sas === '' || sas === null || sas === undefined ? null : Number(sas);
+  const komponen = [[lm, Number(bobotLm) || 0], [Number.isFinite(s) ? s : null, Number(bobotSas) || 0]].filter((x) => x[0] !== null);
+  const penyebut = komponen.reduce((a, x) => a + x[1], 0);
+  if (!komponen.length || penyebut <= 0) return '';
+  return Math.round(komponen.reduce((a, x) => a + x[0] * x[1], 0) / penyebut);
+}
+
 async function templateGuruMapel(file, o) {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Rapor Digital';
-  wb.calcProperties = { fullCalcOnLoad: true };
+  wb.calcProperties = { fullCalcOnLoad: true, forceFullCalc: true, calcMode: 'auto' };
   const tps = o.tps || [];
   const N = tps.length ? Math.max(tps.length + 2, 6) : 8;
   const lms = o.lms || [];
@@ -334,18 +402,10 @@ async function templateGuruMapel(file, o) {
       const cs = ws.getCell(r, col); cs.value = val; cs.alignment = { horizontal: 'center' }; cs.border = kotak;
       cs.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEF3FF' } };
     });
-    const lmCells = lms.map((_, j) => `${hurufKolom(cLmAwal + j)}${r}`);
-    const adaLM = lmCells.length ? `COUNT(${lmCells.join(',')})>0` : 'FALSE';
-    const rataLM = lmCells.length ? `AVERAGE(${lmCells.join(',')})` : '0';
-    const adaSas = `ISNUMBER(${LS}${r})`, nilaiSas = `${LS}${r}`;
-    const penyebut = `(${adaLM}*${wlm}+${adaSas}*${wsas})`;
-    const pembilang = `(IF(${adaLM},${rataLM},0)*${wlm}+IF(${adaSas},${nilaiSas},0)*${wsas})`;
-    const hasilNA = !lms.length ? `IF(${adaSas},${nilaiSas},"")` : `IF(AND(NOT(${adaLM}),NOT(${adaSas})),"",IF(${penyebut}=0,"",ROUND(${pembilang}/${penyebut},0)))`;
+    const lmKolom = lms.map((_, j) => hurufKolom(cLmAwal + j));
+    const hasilNA = rumusNilaiAkhir(lmKolom, LS, r, wlm, wsas);
     const cn = ws.getCell(r, cNa);
-    const vals = lms.map(g => angka(nilaiLm[g.id])).filter(v => v !== null);
-    const rata = vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : null;
-    const komponen = [[rata, wlm], [sas, wsas]].filter(x => x[0] !== null), den = komponen.reduce((a,x)=>a+x[1],0);
-    const na = !komponen.length || !den ? '' : bulat(komponen.reduce((a,x)=>a+x[0]*x[1],0)/den);
+    const na = nilaiAkhirTersimpan(lms.map(g => angka(nilaiLm[g.id])), sas, wlm, wsas);
     cn.value = { formula: hasilNA, result: na };
     cn.alignment = { horizontal: 'center' }; cn.border = kotak; cn.font = { bold: true };
     cn.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F5FA' } };
