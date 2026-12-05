@@ -290,4 +290,4 @@ test('token baru dapat menggantikan token lama tanpa menampilkan nilai token pad
   assert.equal(f.service.status().configured, true);
   assert.equal(JSON.stringify(f.service.status()).includes(tokenBaru), false);
 });
-git add tests/github-backup.test.js
+
