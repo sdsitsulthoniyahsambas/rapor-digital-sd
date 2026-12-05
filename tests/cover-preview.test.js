@@ -17,6 +17,10 @@ test('sampul memakai susunan dan teks sesuai PDF acuan sekolah', () => {
   ]) assert.ok(cetak.includes(text), `Teks sampul tidak ditemukan: ${text}`);
   assert.ok(cetak.includes('cover-logo'));
   assert.ok(css.includes('.page.identity-cover .cover-title'));
+  const html = fs.readFileSync(path.join(__dirname, '..', 'dist', 'index.html'), 'utf8');
+  assert.match(cetak, /<div class=\"cover-label\">NAMA MURID<\/div>\s*<div class=\"cover-student-box\"><div class=\"cover-student-name\">/);
+  assert.match(cetak, /<div class=\"cover-label cover-id-label\">NISN \/ NIS<\/div>\s*<div class=\"cover-student-box\"><div class=\"cover-student-id\">/);
+  assert.match(html, /\.page\.identity-cover \.cover-student-box/);
 });
 
 test('identitas siswa sampul dibaca dari record murid yang dipilih', () => {
@@ -32,6 +36,6 @@ test('lembar identitas sekolah dan murid tanpa logo dengan ukuran font sedikit l
   const student = cetak.slice(cetak.indexOf('function halamanIdentitasMurid'), cetak.indexOf('function kepalaRapor'));
   assert.doesNotMatch(school, /<img/);
   assert.doesNotMatch(student, /<img/);
-  assert.match(cetak, /sekolah:\{font:'Arial',size:12/);
-  assert.match(cetak, /identitas:\{font:'Arial',size:11/);
+  assert.match(cetak, /sekolah:\{font:'Arial',size:13/);
+  assert.match(cetak, /identitas:\{font:'Arial',size:12/);
 });

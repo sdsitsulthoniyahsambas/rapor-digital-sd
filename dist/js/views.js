@@ -1238,13 +1238,17 @@ document.addEventListener('click', function (e) {
   if (e.target.closest('[data-tmpl-unduh]')) unduhTemplateSemester();
   else if (e.target.closest('[data-tmpl-unggah]')) unggahTemplateSemester();
 });
-/** daftar lembar mapel: PABP dipisah per agama yang dipakai */
+/** daftar lembar mapel: PABP dipisah per agama; LM aktif ikut dipetakan per mapel/agama */
 function lembarMapel() {
   var out = [], MU = MA(), ags = agamaDipakai();
+  function tambah(m, agama, murid, tps, judul, singkatan) {
+    var lms = (S.d.lingkupMateri || []).filter(g => String(g.mapel_id) === String(m.id) && String(g.agama || '') === String(agama || '') && g.status === 'Aktif').sort((a, b) => num(a.urut) - num(b.urut));
+    out.push({ m: m, agama: agama || '', key: m.id + '|' + (agama || ''), murid: murid, tps: tps, lms: lms, judul: judul, singkatan: singkatan });
+  }
   mapelAktif().forEach(m => {
-    if (isAgama(m)) ags.forEach(ag => out.push({ m: m, agama: ag, key: m.id + '|' + ag, murid: MU.filter(x => (normAgama(x.agama) || 'Islam') === ag), tps: tpList(m.id, ag),
-      judul: NAMA_PABP[ag] || m.nama, singkatan: (m.singkatan || 'PABP') + (ags.length > 1 ? ' ' + ag : '') }));
-    else out.push({ m: m, agama: '', key: m.id + '|', murid: MU, tps: tpList(m.id), judul: m.nama, singkatan: m.singkatan || m.nama });
+    if (isAgama(m)) ags.forEach(ag => tambah(m, ag, MU.filter(x => (normAgama(x.agama) || 'Islam') === ag), tpList(m.id, ag),
+      NAMA_PABP[ag] || m.nama, (m.singkatan || 'PABP') + (ags.length > 1 ? ' ' + ag : '')));
+    else tambah(m, '', MU, tpList(m.id), m.nama, m.singkatan || m.nama);
   });
   return out;
 }
@@ -1253,9 +1257,12 @@ function unduhTemplateSemester() {
     var o = {
       judul: 'Kelas ' + namaKelas() + ' Semester ' + P('semester') + ' ' + P('tahun_pelajaran').replace('/', '-'), sebutan: sebutan(),
       murid: MU.map(m => ({ id: m.id, nama: m.nama })),
-      mapel: lembarMapel().map(x => ({ key: x.key, judul: x.judul, singkatan: x.singkatan, kktp: kktp(x.m), tps: x.tps.map(t => ({ id: t.id, kode: t.kode, lingkup: t.lingkup_materi })),
+      mapel: lembarMapel().map(x => ({ key: x.key, judul: x.judul, singkatan: x.singkatan, kktp: kktp(x.m),
+        bobotLm: num(P('bobot_lm')), bobotSas: num(P('bobot_sas')),
+        tps: x.tps.map(t => ({ id: t.id, kode: t.kode, lingkup: t.lingkup_materi })),
+        lms: x.lms.map(g => ({ id: g.id, nama: g.nama })),
         murid: x.murid.map(m => ({ id: m.id, nama: m.nama })),
-        nilai: x.murid.reduce((a, m) => { var r = S.nilai[m.id + '|' + x.m.id]; if (r) a[m.id] = { tp: r._tp, sts: r.sts, sas: r.sas }; return a; }, {}) })),
+        nilai: x.murid.reduce((a, m) => { var r = S.nilai[m.id + '|' + x.m.id]; if (r) a[m.id] = { tp: r._tp, lm: r._lm || {}, sts: r.sts, sas: r.sas }; return a; }, {}) })),
       koko: { kegiatan: S.d.kegiatanKoko.map(k => ({ id: k.id, nama: k.nama_kegiatan, dim: k._dim })), level: LEVEL_KOKO,
         cap: MU.reduce((a, m) => { var r = S.koko[m.id]; if (r) a[m.id] = r._cap; return a; }, {}) },
       ekskul: { list: S.d.ekskul.map(e => ({ id: e.id, nama: e.nama })), predikat: PREDIKAT_EKS,
@@ -1282,7 +1289,7 @@ function unggahTemplateSemester() {
       var data = rows.slice(1).filter(x => x && String(x[2] || x[0] || '').trim());
       if (jenis.indexOf('map:') === 0) {
         var x = lm[jenis.slice(4)]; if (!x) { hit.salah++; return; }
-        var tpIds = x.tps.map(t => t.id), ada = false;
+        var tpIds = x.tps.map(t => String(t.id)), lmIds = (x.lms || []).map(g => String(g.id)), ada = false;
         data.forEach(row => {
           var m = cariMurid(row, x.murid); if (!m) { if (String(row[0]).indexOf('M_') === 0) tdk.add(row[2]); return; }
           var k = m.id + '|' + x.m.id;
@@ -1290,9 +1297,13 @@ function unggahTemplateSemester() {
             kk = String(kk); if (kk.indexOf('tp:') !== 0 && kk.indexOf('lm:') !== 0 && kk !== 'sas' && kk !== 'sts') return;
             var v = String(row[j] || '').trim().replace(',', '.'); if (v === '') return;
             var n = Number(v); if (!isFinite(n) || n < 0 || n > 100) { hit.salah++; return; }
-            if (kk !== 'sas' && kk !== 'sts' && tpIds.indexOf(kk.slice(3)) < 0) { hit.salah++; return; }
-            if (!nilai[k]) { var lama = S.nilai[k]; nilai[k] = { m: m, mp: x.m, _tp: clone(lama ? lama._tp : {}), sts: lama && lama.sts != null ? lama.sts : '', sas: lama ? lama.sas : '', deskripsi_manual: lama ? lama.deskripsi_manual : '' }; }
-            if (kk === 'sas') nilai[k].sas = n; else if (kk === 'sts') nilai[k].sts = n; else nilai[k]._tp[kk.slice(3)] = n;
+            if (kk.indexOf('tp:') === 0 && tpIds.indexOf(kk.slice(3)) < 0) { hit.salah++; return; }
+            if (kk.indexOf('lm:') === 0 && lmIds.indexOf(kk.slice(3)) < 0) { hit.salah++; return; }
+            if (!nilai[k]) { var lama = S.nilai[k]; nilai[k] = { m: m, mp: x.m, _tp: clone(lama ? lama._tp : {}), _lm: clone(lama ? lama._lm : {}), sts: lama && lama.sts != null ? lama.sts : '', sas: lama ? lama.sas : '', deskripsi_manual: lama ? lama.deskripsi_manual : '' }; }
+            if (kk === 'sas') nilai[k].sas = n;
+            else if (kk === 'sts') nilai[k].sts = n;
+            else if (kk.indexOf('lm:') === 0) nilai[k]._lm[kk.slice(3)] = n;
+            else nilai[k]._tp[kk.slice(3)] = n;
             hit.nilai++; ada = true;
           });
         });
@@ -1347,9 +1358,10 @@ function unggahTemplateSemester() {
       if (!ok) return;
       var tugas = [];
       if (nN) tugas.push(() => call('simpanNilai', { rows: Object.keys(nilai).map(k => {
-        var x = nilai[k], h = hitung(x.m, x.mp, x), o = {};
+        var x = nilai[k], h = hitung(x.m, x.mp, x), o = {}, nilaiLm = {};
         Object.keys(x._tp).forEach(t => { if (String(x._tp[t]).trim() !== '') o[t] = num(x._tp[t]); });
-        return { siswa_id: x.m.id, mapel_id: x.mp.id, nilai_tp: o, sts: String(x.sts).trim() === '' ? '' : num(x.sts), sas: String(x.sas).trim() === '' ? '' : num(x.sas), na: h.na == null ? '' : h.na, deskripsi_manual: x.deskripsi_manual || '' };
+        Object.keys(x._lm || {}).forEach(id => { if (String(x._lm[id]).trim() !== '') nilaiLm[id] = num(x._lm[id]); });
+        return { siswa_id: x.m.id, mapel_id: x.mp.id, nilai_tp: o, nilai_lm: nilaiLm, sts: String(x.sts).trim() === '' ? '' : num(x.sts), sas: String(x.sas).trim() === '' ? '' : num(x.sas), na: h.na == null ? '' : h.na, deskripsi_manual: x.deskripsi_manual || '' };
       }) }, 'Menerapkan nilai…'));
       if (nK) tugas.push(() => call('simpanNilaiKoko', { rows: Object.keys(koko).map(id => ({ siswa_id: id, capaian: koko[id]._cap, deskripsi_manual: koko[id].deskripsi_manual || '' })) }, 'Menerapkan kokurikuler…'));
       if (nE) tugas.push(() => call('simpanNilaiEkskul', { rows: Object.keys(eks).map(id => ({ siswa_id: id, data: eks[id] })) }, 'Menerapkan ekstrakurikuler…'));
@@ -1589,13 +1601,74 @@ function waktuIndo(iso) {
 }
 function ukuran(b) { b = num(b); return b > 1048576 ? f1(b / 1048576) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
 function hariSejak(iso) { if (!iso) return 9999; return Math.floor((Date.now() - new Date(iso).getTime()) / 86400000); }
+var listenerStatusGithubBackupTerpasang = false;
+var statusOtomatisGitHub = function (gh) {
+  var bagian = [];
+  if (gh.configured) bagian.push('<span style="color:var(--good,#16804A);font-weight:700">Backup otomatis aktif</span> · Perubahan database akan diantrekan setelah berhasil disimpan.');
+  else bagian.push('<span style="color:var(--warn,#9A6400);font-weight:700">Backup otomatis belum aktif</span> · Atur token GitHub terlebih dahulu.');
+  if (Number(gh.pendingCount || 0) > 0) bagian.push('<b>' + Number(gh.pendingCount) + ' backup menunggu dikirim</b>');
+  else if (gh.configured) bagian.push('Antrean kosong.');
+  if (gh.lastAutoBackup) {
+    var waktu = gh.lastAutoBackup.uploadedAt || gh.lastAutoBackup.queuedAt;
+    if (gh.lastAutoBackup.status === 'uploaded') bagian.push('Backup otomatis terakhir berhasil: ' + esc(waktuIndo(waktu)) + '.');
+    else if (gh.lastAutoBackup.status === 'queued') bagian.push('Snapshot terakhir masuk antrean: ' + esc(waktuIndo(waktu)) + '.');
+  }
+  if (gh.lastQueueError) {
+    var pesan = typeof gh.lastQueueError === 'string' ? gh.lastQueueError : gh.lastQueueError.message;
+    if (pesan) bagian.push('<span style="color:var(--bad,#B42318)">Percobaan terakhir: ' + esc(pesan) + '</span>');
+  }
+  return bagian.join(' · ');
+};
 VIEWS.cadangan = function (v) {
   v.innerHTML = '<div class="card card-b muted">Memuat info cadangan…</div>';
-  var muat = () => window.desktop.cadanganInfo().then(i => {
+  if (!listenerStatusGithubBackupTerpasang && window.desktop.onGitHubBackupStatus) {
+    listenerStatusGithubBackupTerpasang = true;
+    window.desktop.onGitHubBackupStatus(gh => {
+      var statusOtomatis = document.getElementById('githubBackupAutoStatus');
+      if (statusOtomatis) statusOtomatis.innerHTML = statusOtomatisGitHub(gh);
+      var statusUpload = document.getElementById('githubBackupLastUpload');
+      if (statusUpload) statusUpload.innerHTML = gh.lastUpload
+        ? 'Upload GitHub terakhir: <b>' + esc(waktuIndo(gh.lastUpload.waktu)) + '</b> · ' + esc(gh.lastUpload.fileName || '')
+        : 'Belum ada upload GitHub dari komputer ini.';
+    });
+  }
+  // Mode edit hanya dibuka saat token belum ada atau administrator menekan Ganti token.
+  // Setelah token berhasil disimpan, form ditutup dan hanya status serta tombol penggantian yang tampil.
+  var editTokenGitHub = false;
+  var muat = () => Promise.all([window.desktop.cadanganInfo(), window.desktop.githubBackupStatus()]).then(([i, gh]) => {
     var terakhir = i.terakhirManual;
     var aman = hariSejak(terakhir) <= 14;
+    var statusGitHub = gh.configured
+      ? '<span style="color:var(--good,#16804A);font-weight:700">Token GitHub sudah tersimpan terenkripsi pada komputer ini</span>'
+      : '<span style="color:var(--warn,#9A6400);font-weight:700">Token GitHub belum diatur pada komputer ini</span>';
+    var uploadTerakhir = gh.lastUpload
+      ? 'Upload GitHub terakhir: <b>' + esc(waktuIndo(gh.lastUpload.waktu)) + '</b> · ' + esc(gh.lastUpload.fileName || '')
+      : 'Belum ada upload GitHub dari komputer ini.';
+    var tampilFormToken = !gh.configured || editTokenGitHub;
+    var kontrolToken = tampilFormToken
+      ? `<input id="githubBackupToken" type="password" autocomplete="new-password" spellcheck="false" placeholder="${gh.configured ? 'Tempel token GitHub pengganti' : 'Tempel Fine-grained GitHub token'}" style="min-width:260px;flex:1;max-width:520px">
+         <button class="btn soft sm" id="btnSimpanGitHubToken" disabled>Simpan token</button>
+         ${gh.configured ? '<button class="btn ghost sm" id="btnBatalGantiGitHubToken">Batal</button>' : ''}`
+      : `<div class="small" style="color:var(--good,#16804A);font-weight:700;align-self:center">Token sudah tersimpan.</div>
+         <button class="btn soft sm" id="btnSimpanGitHubToken" disabled>Simpan token</button>
+         <button class="btn ghost sm" id="btnGantiGitHubToken">Ganti token</button>`;
     v.innerHTML = `<div class="preview-desk" style="margin-bottom:14px;${aman ? '' : 'background:var(--warn-bg);border-color:#F1D9A2;color:#7A4E07'}">${ic(aman ? 'check' : 'alert')}
         ${aman ? 'Data terakhir dicadangkan: <b>' + esc(waktuIndo(terakhir)) + '</b>.' : 'Belum ada cadangan data dalam 14 hari terakhir. Silakan klik Cadangkan Data.'}</div>
+      <div class="card" style="margin-bottom:14px;border-color:var(--line)">
+        <div class="card-h"><h3>Backup Online GitHub</h3><span class="sub">Repository Private sekolah</span></div>
+        <div class="card-b">
+          <p class="small muted" style="margin-top:0">Kirim salinan database kelas ini ke GitHub. File dienkripsi sebelum dikirim; database lokal dan cadangan lokal tidak diubah.</p>
+          <div class="small" id="githubBackupStatus">${statusGitHub}</div>
+          <div class="row mt-s" style="align-items:center;flex-wrap:wrap">${kontrolToken}</div>
+          <div class="small muted mt-s" id="githubBackupAutoStatus">${statusOtomatisGitHub(gh)}</div>
+          <div class="small muted mt-s" id="githubBackupLastUpload">${uploadTerakhir}</div>
+          <div class="row mt-s" style="align-items:center;flex-wrap:wrap">
+            <button class="btn ghost sm" id="btnTesGitHub" ${gh.configured ? '' : 'disabled'}>Uji koneksi</button>
+            <button class="btn sm" id="btnUploadGitHub" ${gh.configured ? '' : 'disabled'}>Backup ke GitHub</button>
+          </div>
+          <div class="small muted mt-s">Token dimasukkan oleh administrator pada setiap komputer dan disimpan terenkripsi oleh Windows. Untuk mengganti token yang kedaluwarsa, gunakan tombol Ganti token. Jangan bagikan token melalui chat atau pesan.</div>
+        </div>
+      </div>
       <div class="grid g2">
         <div class="card"><div class="card-h"><h3>Cadangkan & pulihkan data</h3></div><div class="card-b">
           <p class="small muted" style="margin-top:0">Cadangan menyimpan seluruh data aplikasi ke file <b>.json</b>. Folder dan nama file ditentukan otomatis oleh aplikasi; Anda tidak perlu memilih lokasi penyimpanan.</p>
@@ -1619,6 +1692,54 @@ VIEWS.cadangan = function (v) {
           <div class="small muted mt">Sebelum menghapus, aplikasi otomatis menyimpan salinan di folder cadangan otomatis.</div>
         </div></div>
       </div>`;
+    var inputTokenGitHub = $('#githubBackupToken');
+    var tombolSimpanToken = $('#btnSimpanGitHubToken');
+    if (inputTokenGitHub && tombolSimpanToken) {
+      inputTokenGitHub.addEventListener('input', () => { tombolSimpanToken.disabled = !inputTokenGitHub.value.trim(); });
+      tombolSimpanToken.onclick = () => {
+        var token = inputTokenGitHub.value.trim();
+        if (!token) return toast('Masukkan Fine-grained token GitHub terlebih dahulu.', 'err');
+        tombolSimpanToken.disabled = true;
+        window.desktop.githubBackupSetToken(token).then(r => {
+          if (r.ok) {
+            inputTokenGitHub.value = '';
+            token = '';
+            editTokenGitHub = false;
+            toast('Token GitHub tersimpan terenkripsi pada komputer ini');
+            muat();
+          } else {
+            toast(r.error || 'Token tidak dapat disimpan.', 'err');
+            tombolSimpanToken.disabled = !inputTokenGitHub.value.trim();
+          }
+        }).catch(e => { toast(e.message || 'Token tidak dapat disimpan.', 'err'); tombolSimpanToken.disabled = !inputTokenGitHub.value.trim(); });
+        token = '';
+      };
+    }
+    var tombolGantiToken = $('#btnGantiGitHubToken');
+    if (tombolGantiToken) tombolGantiToken.onclick = () => { editTokenGitHub = true; muat().then(() => { var el = $('#githubBackupToken'); if (el) el.focus(); }); };
+    var tombolBatalGanti = $('#btnBatalGantiGitHubToken');
+    if (tombolBatalGanti) tombolBatalGanti.onclick = () => { editTokenGitHub = false; muat(); };
+    $('#btnTesGitHub').onclick = () => {
+      var tombol = $('#btnTesGitHub'); tombol.disabled = true; tombol.textContent = 'Menguji…';
+      window.desktop.githubBackupTest().then(r => {
+        if (r.ok) toast('Koneksi GitHub berhasil: ' + r.repository);
+        else {
+          toast(r.error || 'Koneksi GitHub gagal.', 'err');
+          if (/401|bad credentials|unauthorized|expired|token.*invalid/i.test(r.error || '')) {
+            editTokenGitHub = true;
+            muat();
+          }
+        }
+      }).catch(gagal).finally(() => { if (tombol.isConnected) { tombol.disabled = false; tombol.textContent = 'Uji koneksi'; } });
+    };
+    $('#btnUploadGitHub').onclick = () => konfirmasi('Kirim backup terenkripsi ke GitHub?', 'Database saat ini akan disalin dan dienkripsi sebelum dikirim ke folder backup sekolah. Database lokal tidak diubah.', 'Backup sekarang').then(ok => {
+      if (!ok) return;
+      var tombol = $('#btnUploadGitHub'); tombol.disabled = true; tombol.textContent = 'Mengirim…';
+      window.desktop.githubBackupUpload().then(r => {
+        if (r.ok) { toastFile('Backup GitHub berhasil', r.url || r.path); muat(); }
+        else toast(r.error || 'Backup GitHub gagal.', 'err');
+      }).catch(gagal).finally(() => { tombol.disabled = false; tombol.textContent = 'Backup ke GitHub'; });
+    });
     $('#btnCadang').onclick = () => window.desktop.cadangkan().then(r => { if (r.ok) { toastFile('Cadangan tersimpan', r.path); muat(); } }).catch(gagal);
     $('#btnPulih').onclick = () => konfirmasi('Pulihkan dari file cadangan?', 'Semua data di aplikasi akan <b>diganti</b> dengan isi file yang Anda pilih. Data saat ini disalin dulu ke folder cadangan otomatis.', 'Pilih file…', true)
       .then(ok => ok && window.desktop.pulihkan().then(selesaiPulih).catch(gagal));

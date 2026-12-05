@@ -29,6 +29,7 @@ class Store {
     this.dir = dir;
     this.file = path.join(dir, 'rapor.json');
     this.backupDir = path.join(dir, 'cadangan-otomatis');
+    this.onSaved = null; // callback opsional untuk integrasi backup online; tidak mengubah backup lokal
     fs.mkdirSync(this.backupDir, { recursive: true });
     this.data = { aplikasi: 'rapor-digital-sd', versi: 1, tabel: {} };
     this.muat();
@@ -97,6 +98,12 @@ class Store {
     const tmp = this.file + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(this.data));
     fs.renameSync(tmp, this.file);
+    // Dipanggil hanya setelah file database lokal berhasil ditulis secara atomik.
+    // Kegagalan layanan online tidak boleh membatalkan penyimpanan data lokal.
+    if (typeof this.onSaved === 'function') {
+      try { this.onSaved({ file: this.file, savedAt: new Date().toISOString() }); }
+      catch (_) { /* backup online tidak boleh mengganggu operasi database lokal */ }
+    }
   }
 
   /** Cadangan otomatis: satu file per kelas/semester/tahun ajaran, diperbarui saat data berubah. */
@@ -161,7 +168,16 @@ class Store {
     if (!t || !Array.isArray(t.MURID) || !Array.isArray(t.PENGATURAN)) throw new Error('File cadangan tidak valid.');
     if (Array.isArray(t.LAPORAN) && !Array.isArray(t.NILAI)) throw new Error('File ini cadangan aplikasi Laporan Perkembangan, bukan Rapor Digital.');
     this.salinPengaman('sebelum-pulihkan');
-    this.data = { aplikasi: 'rapor-digital-sd', versi: 1, tabel: {} };
+    // Pertahankan metadata tingkat-root yang dipakai aplikasi, khususnya
+    // ekskulDiatur agar inisialisasi ekskul tidak berubah setelah pemulihan.
+    this.data = {
+      aplikasi: 'rapor-digital-sd',
+      versi: 1,
+      ...(Object.prototype.hasOwnProperty.call(dataBaru, 'ekskulDiatur')
+        ? { ekskulDiatur: dataBaru.ekskulDiatur === true }
+        : {}),
+      tabel: {}
+    };
     Object.keys(TABEL).forEach((n) => { this.data.tabel[n] = Array.isArray(t[n]) ? t[n] : []; });
     this.simpan();
   }

@@ -9,6 +9,9 @@ const required = [
   'src/main/store.js',
   'src/main/api.js',
   'src/main/gemini.js',
+  'src/main/github-backup.js',
+  'src/main/keys/github-backup-public.pem',
+  'scripts/decrypt-github-backup.js',
   'dist/index.html',
   'build/icon.ico',
   'electron-builder.yml'
