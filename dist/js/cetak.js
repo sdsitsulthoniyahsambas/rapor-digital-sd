@@ -35,7 +35,7 @@ function halamanSampul(m) {
     <div class="cover-heading">
       <div class="cover-title">LAPORAN</div>
       <div class="cover-subtitle">HASIL CAPAIAN KOMPETENSI MURID</div>
-      <div class="cover-school">SDS ISLAM TERPADU SULTHONIYAH</div>
+      <div class="cover-school">SDS ISLAM TERPADU SULTHONIYAH SAMBAS</div>
     </div>
     <img class="cover-logo" src="${esc(logo)}" alt="Logo SDS Islam Terpadu Sulthoniyah">
     <div class="cover-student">
